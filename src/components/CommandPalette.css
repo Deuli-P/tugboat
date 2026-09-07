@@ -19,9 +19,8 @@
   background: var(--panel-bg, #1a1b26);
   color: var(--text, #c0caf5);
   border: 1px solid var(--border, #414868);
-  border-radius: 10px;
+  border-radius: 0;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   display: flex;
   flex-direction: column;
   max-height: 60vh;
@@ -42,7 +41,7 @@
   font-weight: 600;
   background: var(--border, #24283b);
   padding: 3px 6px;
-  border-radius: 3px;
+  border-radius: 0;
   font-family: Menlo, "SF Mono", monospace;
 }
 
@@ -71,7 +70,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
   transition: background 0.05s ease;
 }
@@ -145,7 +144,7 @@
   display: inline-block;
   background: var(--border, #24283b);
   border: 1px solid var(--muted, #414868);
-  border-radius: 3px;
+  border-radius: 0;
   padding: 1px 4px;
   font-family: Menlo, "SF Mono", monospace;
   font-size: 10px;

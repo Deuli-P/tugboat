@@ -43,18 +43,16 @@
 }
 
 .tab.active {
-  background: var(--bg, #1a1b26);
-  color: var(--text, #c0caf5);
+  background: var(--accent, #7aa2f7);
+  color: var(--sidebar-bg, #15161e);
 }
 
-.tab.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent, #7aa2f7);
+.tab.active .tab-close {
+  color: var(--sidebar-bg, #15161e);
+}
+
+.tab.active .tab-close:hover {
+  background: rgba(21, 22, 30, 0.2);
 }
 
 .tab-title {
@@ -72,7 +70,7 @@
   line-height: 1;
   cursor: pointer;
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: 0;
   transition:
     color 0.1s ease,
     background 0.1s ease;

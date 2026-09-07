@@ -17,12 +17,11 @@
   background: var(--panel-bg, #1a1b26);
   color: var(--text, #c0caf5);
   border: 1px solid var(--border, #414868);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 }
 
 .prompt-title {
@@ -35,7 +34,7 @@
   width: 100%;
   background: var(--sidebar-bg, #15161e);
   border: 1px solid var(--border, #414868);
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--text, #c0caf5);
   font-size: 13px;
   padding: 7px 9px;
@@ -59,7 +58,7 @@
   padding: 6px 12px;
   background: transparent;
   border: 1px solid var(--border, #414868);
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--text, #a9b1d6);
   font-size: 12px;
   cursor: pointer;

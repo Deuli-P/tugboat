@@ -47,12 +47,11 @@
   padding: 10px 16px;
   background: #24283b;
   border: 1px solid #414868;
-  border-radius: 8px;
+  border-radius: 0;
   color: #c0caf5;
   font-size: 12px;
   font-family: Menlo, "SF Mono", monospace;
   max-width: 90%;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
 .waiting-spinner {
@@ -84,8 +83,7 @@
   padding: 4px 6px;
   background: #24283b;
   border: 1px solid #414868;
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  border-radius: 0;
   z-index: 5;
 }
 
@@ -93,7 +91,7 @@
   width: 160px;
   background: #1a1b26;
   border: 1px solid #414868;
-  border-radius: 4px;
+  border-radius: 0;
   color: #c0caf5;
   font-size: 12px;
   font-family: Menlo, "SF Mono", monospace;
@@ -116,7 +114,7 @@
 .terminal-search-btn {
   background: transparent;
   border: 1px solid #414868;
-  border-radius: 4px;
+  border-radius: 0;
   color: #a9b1d6;
   width: 22px;
   height: 22px;

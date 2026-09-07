@@ -21,7 +21,7 @@
   background: rgba(21, 22, 30, 0.7);
   border: 1px solid transparent;
   color: #565f89;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;

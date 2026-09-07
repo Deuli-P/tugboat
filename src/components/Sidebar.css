@@ -142,31 +142,24 @@
   gap: 8px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--text, #c0caf5);
   font-size: 13px;
   cursor: pointer;
   text-align: left;
   transition:
     background 0.12s ease,
-    box-shadow 0.12s ease,
-    transform 0.12s ease,
     border-color 0.12s ease;
   min-height: 32px;
 }
 
 .launcher-btn:hover {
   background: var(--panel-bg, #1f2033);
-  border-color: var(--border, #24283b);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.18),
-    0 0 0 1px rgba(122, 162, 247, 0.15);
-  transform: translateY(-1px);
+  border-color: var(--accent, #7aa2f7);
 }
 
 .launcher-btn:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  background: var(--border, #24283b);
 }
 
 .btn-status-dot {
@@ -175,13 +168,11 @@
   border-radius: 50%;
   flex-shrink: 0;
   background: transparent;
-  box-shadow: none;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease;
 }
 
 .btn-status-dot.running {
   background: #9ece6a;
-  box-shadow: 0 0 4px rgba(158, 206, 106, 0.75);
 }
 
 .btn-status-dot.exited {
@@ -208,7 +199,7 @@
   background: var(--border, #414868);
   color: var(--text, #a9b1d6);
   padding: 1px 6px;
-  border-radius: 8px;
+  border-radius: 0;
   font-family: Menlo, "SF Mono", monospace;
 }
 
@@ -225,7 +216,7 @@
   padding: 8px 10px;
   background: var(--panel-bg, #1f2033);
   border: 1px solid var(--border, #24283b);
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--text, #a9b1d6);
   font-size: 12px;
   font-weight: 500;
@@ -254,7 +245,7 @@
   padding: 6px 8px;
   background: transparent;
   border: 1px dashed var(--border, #414868);
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--muted, #565f89);
   font-size: 11px;
   cursor: pointer;
@@ -284,7 +275,7 @@
   cursor: pointer;
   user-select: none;
   padding: 3px 4px;
-  border-radius: 3px;
+  border-radius: 0;
   transition: color 0.1s ease;
 }
 
@@ -301,7 +292,7 @@
 .pref-mini {
   background: transparent;
   border: 1px solid var(--border, #414868);
-  border-radius: 3px;
+  border-radius: 0;
   color: var(--muted, #565f89);
   font-size: 11px;
   padding: 2px 6px;
