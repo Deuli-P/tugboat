@@ -210,7 +210,7 @@ export function Terminal({
       cursorBlink: true,
       allowProposedApi: true,
       scrollback: 5000,
-      macOptionIsMeta: true,
+      macOptionIsMeta: false,
       macOptionClickForcesSelection: true,
       theme: buildXtermTheme(initialResolved),
     });
