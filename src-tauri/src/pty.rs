@@ -18,7 +18,9 @@ impl Default for PtyState {
     }
 }
 
-fn shell_quote(s: &str) -> String {
+/// Quote POSIX (zsh/bash) d'un token pour l'écrire sur la ligne de commande.
+#[cfg_attr(windows, allow(dead_code))]
+fn posix_quote(s: &str) -> String {
     if s.is_empty() {
         return String::from("''");
     }
@@ -45,6 +47,107 @@ fn shell_quote(s: &str) -> String {
     out
 }
 
+/// Quote PowerShell : chaîne littérale entre apostrophes, `'` doublé.
+/// Aucune expansion ($var, sous-expressions) n'a lieu dans ce type de chaîne.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn powershell_quote(s: &str) -> String {
+    if s.is_empty() {
+        return String::from("''");
+    }
+    let needs_quoting = s.chars().any(|c| {
+        c.is_whitespace()
+            || "'\"`$&|<>(){}[]@#;,*?%\u{2018}\u{2019}\u{201A}\u{201B}".contains(c)
+    });
+    if !needs_quoting {
+        return s.to_string();
+    }
+    let escaped = s
+        .replace('\'', "''")
+        .replace(['\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'], "''");
+    format!("'{}'", escaped)
+}
+
+/// Construit la ligne tapée dans le shell interactif pour lancer le bouton.
+#[cfg(not(windows))]
+fn build_command_line(command: &str, args: &[String]) -> String {
+    let mut line = posix_quote(command);
+    for arg in args {
+        line.push(' ');
+        line.push_str(&posix_quote(arg));
+    }
+    line.push('\n');
+    line
+}
+
+#[cfg(windows)]
+fn build_command_line(command: &str, args: &[String]) -> String {
+    let quoted = powershell_quote(command);
+    // Une commande entre quotes est une simple chaîne pour PowerShell :
+    // l'opérateur d'appel `&` est nécessaire pour l'exécuter.
+    let mut line = if quoted.starts_with('\'') {
+        format!("& {}", quoted)
+    } else {
+        quoted
+    };
+    for arg in args {
+        line.push(' ');
+        line.push_str(&powershell_quote(arg));
+    }
+    // ConPTY attend un retour chariot pour valider la ligne.
+    line.push('\r');
+    line
+}
+
+/// Shell interactif lancé dans chaque PTY.
+#[cfg(not(windows))]
+fn default_shell() -> CommandBuilder {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
+    let mut cmd = CommandBuilder::new(&shell);
+    // Login shell → hérite du PATH et des alias de l'utilisateur.
+    cmd.arg("-l");
+    cmd
+}
+
+#[cfg(windows)]
+fn find_in_path(exe: &str) -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|dir| dir.join(exe))
+        .find(|candidate| candidate.is_file())
+}
+
+#[cfg(windows)]
+fn default_shell() -> CommandBuilder {
+    // `TUGBOAT_SHELL` permet de forcer un shell (ex: cmd.exe, bash.exe de Git).
+    if let Ok(custom) = std::env::var("TUGBOAT_SHELL") {
+        if !custom.trim().is_empty() {
+            return CommandBuilder::new(custom);
+        }
+    }
+    // PowerShell 7 si installé, sinon Windows PowerShell 5.1 (toujours présent).
+    let exe = find_in_path("pwsh.exe")
+        .or_else(|| find_in_path("powershell.exe"))
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| "powershell.exe".to_string());
+    let mut cmd = CommandBuilder::new(exe);
+    cmd.arg("-NoLogo");
+    cmd
+}
+
+/// `~` / `~/foo` → dossier personnel (HOME sur Unix, USERPROFILE sur Windows).
+fn expand_home(dir: &str) -> String {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .ok();
+    match home {
+        Some(home) if dir == "~" => home,
+        Some(home) if dir.starts_with("~/") || dir.starts_with("~\\") => {
+            format!("{}{}", home, &dir[1..])
+        }
+        _ => dir.to_string(),
+    }
+}
+
 #[tauri::command]
 pub fn pty_spawn(
     app: AppHandle,
@@ -66,12 +169,10 @@ pub fn pty_spawn(
         })
         .map_err(|e| e.to_string())?;
 
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
-    let mut cmd = CommandBuilder::new(&shell);
-    cmd.arg("-l");
+    let mut cmd = default_shell();
 
-    if let Some(dir) = cwd {
-        cmd.cwd(dir);
+    if let Some(dir) = cwd.filter(|d| !d.trim().is_empty()) {
+        cmd.cwd(expand_home(&dir));
     }
 
     cmd.env("TERM", "xterm-256color");
@@ -91,12 +192,7 @@ pub fn pty_spawn(
 
     let trimmed_command = command.trim();
     if !trimmed_command.is_empty() {
-        let mut line = shell_quote(trimmed_command);
-        for arg in &args {
-            line.push(' ');
-            line.push_str(&shell_quote(arg));
-        }
-        line.push('\n');
+        let line = build_command_line(trimmed_command, &args);
         let _ = writer.write_all(line.as_bytes());
         let _ = writer.flush();
     }
@@ -175,4 +271,36 @@ pub fn pty_kill(state: State<'_, PtyState>, id: String) -> Result<(), String> {
         let _ = session.child.wait();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn posix_quoting() {
+        assert_eq!(posix_quote("ssh"), "ssh");
+        assert_eq!(posix_quote("root@10.0.0.5"), "root@10.0.0.5");
+        assert_eq!(posix_quote("hello world"), "'hello world'");
+        assert_eq!(posix_quote(""), "''");
+        assert_eq!(posix_quote("it's"), "\"it's\"");
+    }
+
+    #[test]
+    fn powershell_quoting() {
+        assert_eq!(powershell_quote("ssh"), "ssh");
+        assert_eq!(powershell_quote("root@10.0.0.5"), "'root@10.0.0.5'");
+        assert_eq!(powershell_quote("-p"), "-p");
+        assert_eq!(powershell_quote("C:\\Program Files\\x"), "'C:\\Program Files\\x'");
+        assert_eq!(powershell_quote("it's"), "'it''s'");
+        assert_eq!(powershell_quote("$env:PATH"), "'$env:PATH'");
+    }
+
+    #[test]
+    fn home_expansion() {
+        std::env::set_var("HOME", "/home/test");
+        assert_eq!(expand_home("~"), "/home/test");
+        assert_eq!(expand_home("~/code"), "/home/test/code");
+        assert_eq!(expand_home("/tmp"), "/tmp");
+    }
 }

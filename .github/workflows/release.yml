@@ -42,19 +42,33 @@ jobs:
             echo "⏭  No version bump → skipping release"
           fi
 
-  release:
-    name: Build & Release
+  build:
+    name: Build (${{ matrix.name }})
     needs: detect-bump
     if: needs.detect-bump.outputs.should_release == 'true'
-    # macos-15 has better runner availability than macos-14 for public repos as of 2026.
-    # Both are Apple Silicon (arm64). If macos-15 also becomes scarce, fall back to macos-latest.
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-15 has better runner availability than macos-14 for public repos as of 2026.
+          # Both are Apple Silicon (arm64). If macos-15 also becomes scarce, fall back to macos-latest.
+          - name: macOS arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            platform: darwin-aarch64
+          - name: Windows x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
+    defaults:
+      run:
+        shell: bash
     env:
       VERSION: ${{ needs.detect-bump.outputs.version }}
-      RELEASES_REPO: Deuli-P/tugboat-releases
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
       CARGO_TERM_PROGRESS_WHEN: never
@@ -63,11 +77,8 @@ jobs:
 
       - name: Sanity check secrets
         run: |
-          if [ -z "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" ]; then
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "❌ Missing secret TAURI_SIGNING_PRIVATE_KEY"; exit 1
-          fi
-          if [ -z "${{ secrets.RELEASES_TOKEN }}" ]; then
-            echo "❌ Missing secret RELEASES_TOKEN (PAT with contents:write on $RELEASES_REPO)"; exit 1
           fi
 
       - name: Install pnpm
@@ -80,10 +91,10 @@ jobs:
           node-version: 20
           cache: pnpm
 
-      - name: Install Rust (stable, aarch64-apple-darwin)
+      - name: Install Rust (stable, ${{ matrix.target }})
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
+          targets: ${{ matrix.target }}
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -92,9 +103,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ matrix.target }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-${{ matrix.target }}-cargo-
 
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
@@ -109,70 +120,109 @@ jobs:
           echo "tauri.conf.json: $CONF_V"
           echo "Cargo.toml: $CARGO_V"
           if [ "$PKG_V" != "$CONF_V" ] || [ "$PKG_V" != "$CARGO_V" ]; then
-            echo "❌ Version mismatch. Bump all three files together (use scripts/release.sh locally, then push)."
+            echo "❌ Version mismatch. Bump all three files together (use scripts/bump.sh locally, then push)."
             exit 1
           fi
 
       - name: Build signed Tauri bundle
-        run: pnpm tauri build --target aarch64-apple-darwin
+        run: pnpm tauri build --target ${{ matrix.target }}
 
-      - name: Locate artifacts
-        id: artifacts
+      - name: Collect updater artifacts
         run: |
           set -e
-          APP_TAR="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/tugboat.app.tar.gz"
-          APP_SIG="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/tugboat.app.tar.gz.sig"
-          if [ ! -f "$APP_TAR" ] || [ ! -f "$APP_SIG" ]; then
-            echo "❌ Updater artifacts not found. Verify tauri.conf.json → bundle.createUpdaterArtifacts = true"
-            find src-tauri/target -name "*.tar.gz*" -maxdepth 8 || true
+          BUNDLE="src-tauri/target/${{ matrix.target }}/release/bundle"
+          mkdir -p out
+          case "${{ matrix.platform }}" in
+            darwin-aarch64)
+              SRC="$BUNDLE/macos/tugboat.app.tar.gz"
+              DEST="tugboat_${VERSION}_aarch64.app.tar.gz"
+              ;;
+            windows-x86_64)
+              SRC="$BUNDLE/nsis/tugboat_${VERSION}_x64-setup.exe"
+              DEST="tugboat_${VERSION}_x64-setup.exe"
+              ;;
+          esac
+          if [ ! -f "$SRC" ] || [ ! -f "$SRC.sig" ]; then
+            echo "❌ Updater artifacts not found ($SRC). Verify tauri.conf.json → bundle.createUpdaterArtifacts = true"
+            find "$BUNDLE" -maxdepth 3 || true
             exit 1
           fi
-          echo "app_tar=$APP_TAR" >> "$GITHUB_OUTPUT"
-          echo "app_sig=$APP_SIG" >> "$GITHUB_OUTPUT"
+          cp "$SRC" "out/$DEST"
+          cp "$SRC.sig" "out/$DEST.sig"
+          echo "${{ matrix.platform }}" > out/platform.txt
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.platform }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: [detect-bump, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.detect-bump.outputs.version }}
+      RELEASES_REPO: Deuli-P/tugboat-releases
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sanity check secrets
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "❌ Missing secret RELEASES_TOKEN (PAT with contents:write on $RELEASES_REPO)"; exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: dist-release
 
       - name: Generate latest.json
         run: |
           set -e
-          SIGNATURE=$(cat "${{ steps.artifacts.outputs.app_sig }}")
+          mkdir -p /tmp/release
           PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          DOWNLOAD_URL="https://github.com/${RELEASES_REPO}/releases/download/v${VERSION}/tugboat_${VERSION}_aarch64.app.tar.gz"
           NOTES=$(git log -1 --pretty=%s)
-          cat > /tmp/latest.json <<EOF
-          {
-            "version": "${VERSION}",
-            "notes": "${NOTES//\"/\\\"}",
-            "pub_date": "${PUB_DATE}",
-            "platforms": {
-              "darwin-aarch64": {
-                "signature": "${SIGNATURE}",
-                "url": "${DOWNLOAD_URL}"
-              }
-            }
-          }
-          EOF
-          cp "${{ steps.artifacts.outputs.app_tar }}" "/tmp/tugboat_${VERSION}_aarch64.app.tar.gz"
+          PLATFORMS="{}"
+          for dir in dist-release/bundle-*; do
+            PLATFORM=$(cat "$dir/platform.txt")
+            SIG_FILE=$(ls "$dir"/*.sig)
+            ASSET=$(basename "${SIG_FILE%.sig}")
+            cp "$dir/$ASSET" "/tmp/release/$ASSET"
+            URL="https://github.com/${RELEASES_REPO}/releases/download/v${VERSION}/${ASSET}"
+            PLATFORMS=$(jq -c --arg p "$PLATFORM" --arg sig "$(cat "$SIG_FILE")" --arg url "$URL" \
+              '. + {($p): {signature: $sig, url: $url}}' <<<"$PLATFORMS")
+          done
+          jq -n --arg v "$VERSION" --arg notes "$NOTES" --arg date "$PUB_DATE" --argjson platforms "$PLATFORMS" \
+            '{version: $v, notes: $notes, pub_date: $date, platforms: $platforms}' > /tmp/release/latest.json
           echo "── latest.json ──"
-          cat /tmp/latest.json
+          cat /tmp/release/latest.json
+          ls -la /tmp/release
 
       - name: Publish release to ${{ env.RELEASES_REPO }}
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -e
-          VERSIONED_TAR="/tmp/tugboat_${VERSION}_aarch64.app.tar.gz"
-          LATEST_JSON="/tmp/latest.json"
           if gh release view "v${VERSION}" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
             echo "Release v${VERSION} already exists — replacing assets"
             gh release upload "v${VERSION}" \
               --repo "$RELEASES_REPO" \
               --clobber \
-              "$VERSIONED_TAR" "$LATEST_JSON"
+              /tmp/release/*
           else
             gh release create "v${VERSION}" \
               --repo "$RELEASES_REPO" \
               --title "v${VERSION}" \
               --notes "Tugboat v${VERSION}" \
-              "$VERSIONED_TAR" "$LATEST_JSON"
+              /tmp/release/*
           fi
 
       - name: Tag main repo

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTabs } from "../state/tabs";
 import { useButtons, type ButtonCfg, type OpenIn } from "../state/buttons";
 import { launchButton } from "../lib/launch";
+import { SHORTCUT_LABELS } from "../lib/platform";
 import "./CommandPalette.css";
 
 type Props = {
@@ -143,7 +144,7 @@ export function CommandPalette({ open, onClose }: Props) {
     <div className="palette-backdrop" onMouseDown={onClose}>
       <div className="palette" onMouseDown={(e) => e.stopPropagation()}>
         <div className="palette-search">
-          <span className="palette-icon">⌘K</span>
+          <span className="palette-icon">{SHORTCUT_LABELS.palette}</span>
           <input
             autoFocus
             type="text"

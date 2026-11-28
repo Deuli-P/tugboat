@@ -1,3 +1,4 @@
+use crate::fsutil::write_private;
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -25,7 +26,7 @@ pub fn session_load(app: AppHandle) -> Result<Option<String>, String> {
 #[tauri::command]
 pub fn session_save(app: AppHandle, json: String) -> Result<(), String> {
     let path = resolve_session_path(&app)?;
-    fs::write(&path, json).map_err(|e| e.to_string())?;
+    write_private(&path, json.as_bytes())?;
     Ok(())
 }
 
