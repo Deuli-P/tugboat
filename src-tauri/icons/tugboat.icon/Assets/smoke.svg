@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <g transform="matrix(1.242718 0 0 1.242718 -124.2718 -124.2718)" fill="#fff">
+    <circle cx="560" cy="268" r="34" opacity=".55"/>
+    <circle cx="625" cy="215" r="46" opacity=".7"/>
+    <circle cx="715" cy="180" r="58" opacity=".85"/>
+  </g>
+</svg>
