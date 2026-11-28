@@ -54,7 +54,7 @@ Sur Windows, le shell utilisé dans les terminaux est **PowerShell 7** (`pwsh.ex
 
 Prérequis communs : Node 20+, [pnpm](https://pnpm.io/), Rust stable.
 
-- **macOS** : Xcode CLT (`xcode-select --install`).
+- **macOS** : Xcode CLT (`xcode-select --install`). Pour l'icône Liquid Glass de macOS 26 (modes sombre / teinté / transparent), il faut **Xcode 26+** : le bundler compile `src-tauri/icons/tugboat.icon` en `Assets.car` avec `actool`. Sans Xcode 26, le build passe quand même mais n'embarque que l'`.icns` classique.
 - **Windows** : [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (charge de travail « Développement Desktop en C++ ») et WebView2 (déjà présent sur Windows 10 à jour et Windows 11). Voir les [prérequis Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
