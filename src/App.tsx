@@ -10,6 +10,7 @@ import { useTabs } from "./state/tabs";
 import { useButtons } from "./state/buttons";
 import { useUI } from "./state/ui";
 import { applyTheme } from "./lib/theme";
+import { matchAppShortcut } from "./lib/platform";
 import { maybeStartTourOnBoot } from "./lib/tour";
 import { hydrateSession, installSessionAutosave } from "./lib/session";
 import "./App.css";
@@ -43,32 +44,33 @@ function App() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
+      const action = matchAppShortcut(e);
+      if (!action) return;
 
       const state = useTabs.getState();
       const tab = state.tabs.find((t) => t.id === state.activeTabId);
       if (!tab) return;
 
-      const key = e.key.toLowerCase();
-
-      if (key === "k" && !e.shiftKey) {
-        e.preventDefault();
-        setPaletteOpen(true);
-      } else if (key === "t" && !e.shiftKey) {
-        e.preventDefault();
-        addTab();
-      } else if (key === "w" && !e.shiftKey) {
-        e.preventDefault();
-        closePane(tab.id, tab.activeLeafId);
-      } else if (key === "d" && !e.shiftKey) {
-        e.preventDefault();
-        splitPane(tab.id, tab.activeLeafId, "h");
-      } else if (key === "d" && e.shiftKey) {
-        e.preventDefault();
-        splitPane(tab.id, tab.activeLeafId, "v");
-      } else if (key === "q" && !e.shiftKey) {
-        e.preventDefault();
-        closeTab(tab.id);
+      e.preventDefault();
+      switch (action) {
+        case "palette":
+          setPaletteOpen(true);
+          break;
+        case "new-tab":
+          addTab();
+          break;
+        case "close-pane":
+          closePane(tab.id, tab.activeLeafId);
+          break;
+        case "split-h":
+          splitPane(tab.id, tab.activeLeafId, "h");
+          break;
+        case "split-v":
+          splitPane(tab.id, tab.activeLeafId, "v");
+          break;
+        case "close-tab":
+          closeTab(tab.id);
+          break;
       }
     };
     window.addEventListener("keydown", handler);

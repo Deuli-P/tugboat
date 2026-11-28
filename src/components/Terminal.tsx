@@ -15,6 +15,7 @@ import { useTabs } from "../state/tabs";
 import { useUI } from "../state/ui";
 import { usePtyStatus } from "../state/ptyStatus";
 import { useTerminalActions } from "../state/terminalActions";
+import { hasAppModifier, matchAppShortcut } from "../lib/platform";
 import "@xterm/xterm/css/xterm.css";
 import "./Terminal.css";
 
@@ -102,33 +103,49 @@ function buildXtermTheme(resolved: "light" | "dark"): ITheme {
   };
 }
 
+// Extensions qu'on refuse d'ouvrir directement depuis un lien cliqué dans la
+// sortie du terminal : un `cat` d'un fichier piégé ou un serveur SSH
+// compromis pourrait sinon faire exécuter un binaire/script en un clic
+// (surtout sur Windows où "ouvrir" un .bat/.exe = l'exécuter). On se contente
+// alors de révéler le fichier dans le gestionnaire de fichiers.
+const EXECUTABLE_EXT =
+  /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|lnk|reg|jar|app|command|sh|bash|zsh|scpt|workflow|pkg|dmg)$/i;
+
+async function openLocalPath(path: string) {
+  if (EXECUTABLE_EXT.test(path)) {
+    await revealItemInDir(path);
+    return;
+  }
+  try {
+    await openPath(path);
+  } catch {
+    await revealItemInDir(path);
+  }
+}
+
 async function handleLinkClick(uri: string) {
   try {
-    if (/^(https?|ftp|ws|wss):\/\//i.test(uri)) {
+    // Seuls les schémas web sont ouverts dans le navigateur. Tout autre
+    // schéma (ms-msdt:, search-ms:, vscode:, …) est ignoré : ce sont des
+    // vecteurs classiques d'exécution via les protocol handlers de l'OS.
+    if (/^https?:\/\//i.test(uri)) {
       await openUrl(uri);
       return;
     }
     if (uri.startsWith("file://")) {
-      const path = decodeURIComponent(uri.replace(/^file:\/\//, ""));
-      try {
-        await openPath(path);
-      } catch {
-        await revealItemInDir(path);
-      }
+      // file:///C:/foo → C:/foo sur Windows
+      const path = decodeURIComponent(uri.replace(/^file:\/\//, "")).replace(
+        /^\/([a-zA-Z]:)/,
+        "$1",
+      );
+      await openLocalPath(path);
       return;
     }
-    if (uri.startsWith("/") || uri.startsWith("~")) {
-      const path = uri.startsWith("~")
-        ? uri.replace(/^~/, "")
-        : uri;
-      try {
-        await openPath(path);
-      } catch {
-        await revealItemInDir(path);
-      }
+    if (uri.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(uri)) {
+      await openLocalPath(uri);
       return;
     }
-    await openUrl(uri);
+    console.warn("Lien ignoré (schéma non autorisé) :", uri);
   } catch (err) {
     console.error("Failed to open link:", uri, err);
   }
@@ -230,8 +247,8 @@ export function Terminal({
         return false;
       }
 
-      // Cmd+C → copie la sélection (jamais SIGINT)
-      if (event.metaKey && event.key === "c" && !event.ctrlKey) {
+      // ⌘C (macOS) / Ctrl+Shift+C (Windows) → copie la sélection (jamais SIGINT)
+      if (hasAppModifier(event) && event.key.toLowerCase() === "c") {
         if (event.type === "keydown") {
           const selection = term.getSelection();
           if (selection) {
@@ -241,8 +258,8 @@ export function Terminal({
         return false;
       }
 
-      // Cmd+V → paste dans le PTY (clipboard natif, pas de popup WebView)
-      if (event.metaKey && event.key === "v" && !event.ctrlKey) {
+      // ⌘V / Ctrl+Shift+V → paste dans le PTY (clipboard natif, pas de popup WebView)
+      if (hasAppModifier(event) && event.key.toLowerCase() === "v") {
         if (event.type === "keydown") {
           readClipboardText()
             .then((text) => {
@@ -255,20 +272,26 @@ export function Terminal({
         return false;
       }
 
-      // Cmd+A → select all dans le terminal
-      if (event.metaKey && event.key === "a" && !event.ctrlKey) {
+      // ⌘A / Ctrl+Shift+A → select all dans le terminal
+      if (hasAppModifier(event) && event.key.toLowerCase() === "a") {
         if (event.type === "keydown") {
           term.selectAll();
         }
         return false;
       }
 
-      // Cmd+F → ouvre la barre de recherche
-      if (event.metaKey && event.key === "f" && !event.ctrlKey) {
+      // ⌘F / Ctrl+Shift+F → ouvre la barre de recherche
+      if (hasAppModifier(event) && event.key.toLowerCase() === "f") {
         if (event.type === "keydown") {
           setSearchOpen(true);
           requestAnimationFrame(() => searchInputRef.current?.focus());
         }
+        return false;
+      }
+
+      // Raccourcis globaux de l'app (onglets, splits, palette) : on ne les
+      // transmet pas au PTY — ils sont gérés par le listener window d'App.
+      if (matchAppShortcut(event)) {
         return false;
       }
 
@@ -421,19 +444,19 @@ export function Terminal({
 
   useEffect(() => {
     if (!termRef.current || !fitRef.current) return;
+    let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
-      const raf2 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
         try {
           fitRef.current?.fit();
         } catch {
           // ignore
         }
       });
-      (raf1 as any).next = raf2;
     });
     return () => {
       cancelAnimationFrame(raf1);
-      if ((raf1 as any).next) cancelAnimationFrame((raf1 as any).next);
+      if (raf2) cancelAnimationFrame(raf2);
     };
   }, [activeTabId]);
 

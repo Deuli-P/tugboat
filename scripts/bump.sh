@@ -38,7 +38,13 @@ node -e "
   p.version = '$VERSION';
   fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(p, null, 2) + '\n');
 "
-/usr/bin/sed -i '' "s/^version = \".*\"$/version = \"$VERSION\"/" src-tauri/Cargo.toml
+# Portable (macOS / Linux / Git Bash sous Windows) : pas de `sed -i` BSD vs GNU.
+node -e "
+  const fs = require('fs');
+  const p = 'src-tauri/Cargo.toml';
+  const s = fs.readFileSync(p, 'utf8').replace(/^version = \".*\"$/m, 'version = \"$VERSION\"');
+  fs.writeFileSync(p, s);
+"
 
 # Cargo.lock also embeds the version of the local crate — refresh it so the workflow's version check is happy.
 if command -v cargo >/dev/null 2>&1; then

@@ -1,3 +1,4 @@
+use crate::fsutil::write_private;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -40,6 +41,10 @@ pub struct Button {
     pub open_in: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_panes: Vec<ExtraPane>,
+    /// Autorise plusieurs onglets pour ce bouton. Avant ce champ, la valeur
+    /// envoyée par le front était silencieusement perdue à la sauvegarde.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multi_instance: bool,
 }
 
 fn default_open_in() -> String {
@@ -85,6 +90,7 @@ impl Default for ButtonsConfig {
                     cwd: None,
                     open_in: "split-h".to_string(),
                     extra_panes: vec![],
+                    multi_instance: false,
                 }],
             }],
         }
@@ -108,7 +114,7 @@ pub fn config_load(app: AppHandle) -> Result<ButtonsConfig, String> {
         let defaults = ButtonsConfig::default();
         let json = serde_json::to_string_pretty(&defaults)
             .map_err(|e| e.to_string())?;
-        fs::write(&path, json).map_err(|e| e.to_string())?;
+        write_private(&path, json.as_bytes())?;
         return Ok(defaults);
     }
     let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
@@ -121,7 +127,7 @@ pub fn config_load(app: AppHandle) -> Result<ButtonsConfig, String> {
 pub fn config_save(app: AppHandle, config: ButtonsConfig) -> Result<(), String> {
     let path = resolve_config_path(&app)?;
     let json = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    fs::write(&path, json).map_err(|e| e.to_string())?;
+    write_private(&path, json.as_bytes())?;
     Ok(())
 }
 

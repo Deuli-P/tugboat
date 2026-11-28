@@ -1,5 +1,6 @@
 import { useCallback, useRef } from "react";
 import { Terminal } from "./Terminal";
+import { SHORTCUT_LABELS } from "../lib/platform";
 import { useTabs, findLeaves, type PaneNode, type Tab } from "../state/tabs";
 import "./SplitContainer.css";
 
@@ -32,7 +33,7 @@ export function SplitContainer({ tab, node }: Props) {
         {hasMultiplePanes && (
           <button
             className="pane-close"
-            title="Fermer ce panel (⌘W)"
+            title={`Fermer ce panel (${SHORTCUT_LABELS["close-pane"]})`}
             aria-label="Close pane"
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {

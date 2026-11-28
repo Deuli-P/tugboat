@@ -1,6 +1,7 @@
 import { driver, type Config } from "driver.js";
 import "driver.js/dist/driver.css";
 import "./tour-theme.css";
+import { SHORTCUT_LABELS, saveShortcut } from "../lib/platform";
 
 const SEEN_KEY = "tugboat.tourSeen.v1";
 
@@ -39,7 +40,7 @@ function stepList() {
       popover: {
         title: "📑 Onglets",
         description:
-          "Cmd+T pour nouvel onglet, Cmd+Q pour fermer. Les onglets restent en vie même quand tu passes de l'un à l'autre — tes shells continuent en arrière-plan.",
+          `${SHORTCUT_LABELS["new-tab"]} pour nouvel onglet, ${SHORTCUT_LABELS["close-tab"]} pour fermer. Les onglets restent en vie même quand tu passes de l'un à l'autre — tes shells continuent en arrière-plan.`,
         side: "bottom" as const,
       },
     },
@@ -47,7 +48,7 @@ function stepList() {
       popover: {
         title: "🖱️ Splits dans un onglet",
         description:
-          "Cmd+D pour split vertical (nouveau panel à droite), Cmd+Shift+D pour split horizontal (en bas). Drag sur le séparateur bleu pour ajuster.",
+          `${SHORTCUT_LABELS["split-h"]} pour split vertical (nouveau panel à droite), ${SHORTCUT_LABELS["split-v"]} pour split horizontal (en bas). Drag sur le séparateur bleu pour ajuster.`,
       },
     },
     {
@@ -65,23 +66,23 @@ function stepList() {
       popover: {
         title: "📝 Édition JSON",
         description:
-          "Si tu préfères éditer la config à la main, buttons.json ouvre un éditeur intégré avec validation live. Cmd+S pour save.",
+          `Si tu préfères éditer la config à la main, buttons.json ouvre un éditeur intégré avec validation live. ${saveShortcut("S")} pour save.`,
         side: "right" as const,
         align: "end" as const,
       },
     },
     {
       popover: {
-        title: "⌘K Command palette",
+        title: `${SHORTCUT_LABELS.palette} Command palette`,
         description:
-          "Cmd+K ouvre un launcher rapide qui liste tous tes boutons + shells vides (tab/split-h/split-v). ↑↓ pour naviguer, Enter pour lancer.",
+          `${SHORTCUT_LABELS.palette} ouvre un launcher rapide qui liste tous tes boutons + shells vides (tab/split-h/split-v). ↑↓ pour naviguer, Enter pour lancer.`,
       },
     },
     {
       popover: {
         title: "🎯 Ctrl+C safe",
         description:
-          "Tes boutons tournent dans un shell wrapper : Ctrl+C interrompt la commande mais tu retrouves ton prompt. Les alias zsh/bash marchent aussi.",
+          "Tes boutons tournent dans un shell wrapper : Ctrl+C interrompt la commande mais tu retrouves ton prompt. Les alias de ton shell (zsh/bash/PowerShell) marchent aussi.",
       },
     },
     {

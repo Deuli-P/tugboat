@@ -469,3 +469,31 @@
   background: #f7768e;
   color: var(--sidebar-bg, #15161e);
 }
+
+.ssh-helper {
+  gap: 8px;
+}
+
+.ssh-helper .timing-field input {
+  width: 100%;
+}
+
+.ssh-helper .timing-field input[type="number"] {
+  width: 80px;
+}
+
+.ssh-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted, #565f89);
+}
+
+.ssh-hint code {
+  font-size: 11px;
+  color: var(--text, #a9b1d6);
+}
+
+.ssh-error {
+  font-size: 11px;
+  color: var(--danger, #f7768e);
+}

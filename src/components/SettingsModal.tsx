@@ -12,7 +12,7 @@ import "./SettingsModal.css";
 const MODES: { value: ThemeMode; label: string; hint: string }[] = [
   { value: "light", label: "Clair", hint: "Interface lumineuse" },
   { value: "dark", label: "Sombre", hint: "Interface sombre" },
-  { value: "system", label: "Système", hint: "Suit macOS / OS" },
+  { value: "system", label: "Système", hint: "Suit le thème de l'OS" },
 ];
 
 export function SettingsModal() {

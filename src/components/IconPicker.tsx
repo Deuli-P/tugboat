@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./IconPicker.css";
+import { isWindows } from "../lib/platform";
 
 type Props = {
   current?: string | null;
@@ -150,7 +151,7 @@ export function IconPicker({ current, onPick, onClose }: Props) {
         </div>
 
         <div className="icon-picker-hint">
-          Astuce : copie-colle n'importe quel emoji dans le champ ci-dessus (⌃⌘Space sur macOS).
+          Astuce : copie-colle n'importe quel emoji dans le champ ci-dessus ({isWindows ? "Win+." : "⌃⌘Space"}).
         </div>
       </div>
     </div>
