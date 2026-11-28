@@ -1,0 +1,10 @@
+<!doctype html><html><body style="margin:0;font-family:system-ui;background:#fff">
+<div style="display:flex">
+<div style="background:#ECEEF2;padding:30px;flex:1"><div id=l></div></div>
+<div style="background:#1C1C1E;padding:30px;flex:1"><div id=d></div></div></div>
+<script>
+const f=['1-remorqueur','2-bouee','3-prompt-vague'];
+for(const id of ['l','d']){const el=document.getElementById(id);
+for(const n of f){const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:24px;margin-bottom:24px;color:'+(id=='l'?'#222':'#eee');
+r.innerHTML=`<b style="width:150px">${n}</b>`+[256,96,48,32].map(s=>`<img src="${n}.svg" width=${s} height=${s}>`).join('');el.appendChild(r);}}
+</script></body></html>
