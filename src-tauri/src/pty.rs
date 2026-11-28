@@ -148,6 +148,40 @@ fn expand_home(dir: &str) -> String {
     }
 }
 
+/// Décode tout ce qui est décodable dans `pending` et n'y laisse que les
+/// octets d'une séquence UTF-8 incomplète en fin de tampon (au plus 3).
+/// Les octets réellement invalides sont remplacés par `U+FFFD`.
+fn drain_utf8(pending: &mut Vec<u8>) -> String {
+    let mut out = String::with_capacity(pending.len());
+    let mut start = 0;
+    while start < pending.len() {
+        match std::str::from_utf8(&pending[start..]) {
+            Ok(s) => {
+                out.push_str(s);
+                start = pending.len();
+            }
+            Err(e) => {
+                let valid_end = start + e.valid_up_to();
+                // Sûr : `valid_up_to` délimite un préfixe UTF-8 valide.
+                out.push_str(std::str::from_utf8(&pending[start..valid_end]).unwrap());
+                match e.error_len() {
+                    Some(len) => {
+                        out.push('\u{FFFD}');
+                        start = valid_end + len;
+                    }
+                    // Séquence tronquée en fin de tampon : on attend la suite.
+                    None => {
+                        start = valid_end;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    pending.drain(..start);
+    out
+}
+
 #[tauri::command]
 pub fn pty_spawn(
     app: AppHandle,
@@ -203,15 +237,25 @@ pub fn pty_spawn(
         let event_name = format!("pty:data:{}", id_clone);
         let close_event = format!("pty:close:{}", id_clone);
         let mut buf = [0u8; 4096];
+        // Octets d'un caractère UTF-8 coupé entre deux lectures, gardés pour
+        // la suivante (sinon un accent/emoji à la frontière devient `�`).
+        let mut pending: Vec<u8> = Vec::new();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => {
-                    let chunk = String::from_utf8_lossy(&buf[..n]).to_string();
-                    let _ = app_clone.emit(&event_name, chunk);
+                    pending.extend_from_slice(&buf[..n]);
+                    let chunk = drain_utf8(&mut pending);
+                    if !chunk.is_empty() {
+                        let _ = app_clone.emit(&event_name, chunk);
+                    }
                 }
                 Err(_) => break,
             }
+        }
+        if !pending.is_empty() {
+            let rest = String::from_utf8_lossy(&pending).into_owned();
+            let _ = app_clone.emit(&event_name, rest);
         }
         let _ = app_clone.emit(&close_event, ());
     });
@@ -294,6 +338,27 @@ mod tests {
         assert_eq!(powershell_quote("C:\\Program Files\\x"), "'C:\\Program Files\\x'");
         assert_eq!(powershell_quote("it's"), "'it''s'");
         assert_eq!(powershell_quote("$env:PATH"), "'$env:PATH'");
+    }
+
+    #[test]
+    fn utf8_split_across_reads() {
+        // "é" = C3 A9, "🚢" = F0 9F 9A A2, coupés entre deux lectures.
+        let mut pending = b"caf\xC3".to_vec();
+        assert_eq!(drain_utf8(&mut pending), "caf");
+        assert_eq!(pending, b"\xC3");
+        pending.extend_from_slice(b"\xA9 \xF0\x9F");
+        assert_eq!(drain_utf8(&mut pending), "é ");
+        assert_eq!(pending, b"\xF0\x9F");
+        pending.extend_from_slice(b"\x9A\xA2!");
+        assert_eq!(drain_utf8(&mut pending), "🚢!");
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn utf8_invalid_bytes_replaced() {
+        let mut pending = b"a\xFFb\xC3".to_vec();
+        assert_eq!(drain_utf8(&mut pending), "a\u{FFFD}b");
+        assert_eq!(pending, b"\xC3");
     }
 
     #[test]
