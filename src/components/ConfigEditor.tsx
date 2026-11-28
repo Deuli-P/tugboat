@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useButtons } from "../state/buttons";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { fileManagerName, hasSaveModifier, saveShortcut } from "../lib/platform";
 import "./ConfigEditor.css";
 
 type Props = {
@@ -52,7 +53,7 @@ export function ConfigEditor({ open, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if (hasSaveModifier(e) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         e.stopPropagation();
         handleSave();
@@ -130,14 +131,14 @@ export function ConfigEditor({ open, onClose }: Props) {
           </div>
           <div className="config-actions">
             <button className="config-btn secondary" onClick={revealInFinder}>
-              Révéler dans Finder
+              Révéler dans {fileManagerName}
             </button>
             <button
               className="config-btn primary"
               onClick={handleSave}
               disabled={!!error || !dirty}
             >
-              Sauvegarder (⌘S)
+              Sauvegarder ({saveShortcut("S")})
             </button>
           </div>
         </div>
