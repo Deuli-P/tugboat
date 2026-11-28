@@ -8,9 +8,23 @@ import {
 } from "../state/buttons";
 import { parseCommandLine, serializeCommandLine } from "../lib/shellParse";
 import { IconPicker } from "./IconPicker";
+import {
+  EMPTY_SSH,
+  buildSshTokens,
+  parseSshTokens,
+  validateSsh,
+  type SshTarget,
+} from "../lib/ssh";
+import { hasSaveModifier, saveShortcut } from "../lib/platform";
 import "./ButtonEditor.css";
 
 const NEW_GROUP_VALUE = "__new__";
+
+function autoSshLabel(t: SshTarget): string {
+  const host = t.host.trim();
+  if (!host) return "";
+  return t.user.trim() ? `${t.user.trim()}@${host}` : host;
+}
 
 export function ButtonEditor() {
   const target = useButtons((s) => s.buttonEditor);
@@ -75,6 +89,39 @@ function ButtonEditorInner({
     () => parseCommandLine(commandLine),
     [commandLine],
   );
+
+  // Assistant SSH : pré-rempli si la commande existante est un `ssh` simple.
+  const [ssh, setSsh] = useState<SshTarget>(
+    () => parseSshTokens(parseCommandLine(commandLine)) ?? EMPTY_SSH,
+  );
+  const [sshOpen, setSshOpen] = useState<boolean>(
+    () => parseSshTokens(parseCommandLine(commandLine)) !== null,
+  );
+  const sshError = ssh.host.trim() ? validateSsh(ssh) : null;
+  const updateSsh = (patch: Partial<SshTarget>) => {
+    const next = { ...ssh, ...patch };
+    setSsh(next);
+    // Tant que les champs sont valides, la ligne de commande suit en direct.
+    if (next.host.trim() && !validateSsh(next)) {
+      setCommandLine(serializeCommandLine("ssh", buildSshTokens(next).slice(1)));
+      if (!label.trim() || label === autoSshLabel(ssh)) {
+        setLabel(autoSshLabel(next));
+      }
+      if (!icon) setIcon("🖥️");
+    }
+  };
+  const pickIdentityFile = async () => {
+    try {
+      const picked = await openDialog({
+        directory: false,
+        multiple: false,
+        defaultPath: ssh.identityFile || undefined,
+      });
+      if (typeof picked === "string") updateSsh({ identityFile: picked });
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const addExtraPane = () =>
     setExtraPanes((p) => [
@@ -182,7 +229,7 @@ function ButtonEditorInner({
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
-      } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      } else if (hasSaveModifier(e) && e.key === "Enter") {
         e.preventDefault();
         handleSubmit();
       }
@@ -263,6 +310,109 @@ function ButtonEditorInner({
               onClose={() => setIconPickerOpen(false)}
             />
           )}
+
+          <div className="field ssh-helper">
+            <div className="label-row">
+              <span className="label">🔐 Accès SSH (LXC, VM, serveur…)</span>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => setSshOpen((o) => !o)}
+              >
+                {sshOpen ? "Masquer" : "Configurer"}
+              </button>
+            </div>
+            {sshOpen && (
+              <div className="extra-pane">
+                <div className="timing-row">
+                  <label className="timing-field grow">
+                    <span className="label-tiny">
+                      Hôte / IP <span className="required">*</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={ssh.host}
+                      onChange={(e) => updateSsh({ host: e.target.value })}
+                      placeholder="192.168.1.50 ou alias ~/.ssh/config"
+                      className="mono"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label className="timing-field">
+                    <span className="label-tiny">Utilisateur</span>
+                    <input
+                      type="text"
+                      value={ssh.user}
+                      onChange={(e) => updateSsh({ user: e.target.value })}
+                      placeholder="root"
+                      className="mono"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label className="timing-field">
+                    <span className="label-tiny">Port</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={ssh.port}
+                      onChange={(e) => updateSsh({ port: e.target.value })}
+                      placeholder="22"
+                    />
+                  </label>
+                </div>
+                <div className="cwd-row">
+                  <input
+                    type="text"
+                    value={ssh.identityFile}
+                    onChange={(e) => updateSsh({ identityFile: e.target.value })}
+                    placeholder="Clé privée (optionnel) — ex: ~/.ssh/id_ed25519_homelab"
+                    className="mono grow"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={pickIdentityFile}
+                  >
+                    Parcourir…
+                  </button>
+                </div>
+                <div className="cwd-row">
+                  <input
+                    type="text"
+                    value={ssh.jumpHost}
+                    onChange={(e) => updateSsh({ jumpHost: e.target.value })}
+                    placeholder="Rebond / bastion (optionnel) — ex: root@proxmox.lan"
+                    className="mono grow"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                  />
+                </div>
+                {sshError ? (
+                  <span className="ssh-error">⚠ {sshError}</span>
+                ) : (
+                  <span className="ssh-hint">
+                    Aucun mot de passe n'est enregistré : utilise une clé SSH
+                    (<code>ssh-keygen -t ed25519</code> puis{" "}
+                    <code>ssh-copy-id</code>). La ligne de commande ci-dessous
+                    se met à jour automatiquement.
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="field">
             <span className="label">
@@ -551,7 +701,7 @@ function ButtonEditorInner({
             onClick={handleSubmit}
             disabled={!canSave}
           >
-            {isEdit ? "Enregistrer" : "Créer"} (⌘⏎)
+            {isEdit ? "Enregistrer" : "Créer"} ({saveShortcut("⏎")})
           </button>
         </div>
       </div>
