@@ -50,10 +50,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-15 has better runner availability than macos-14 for public repos as of 2026.
-          # Both are Apple Silicon (arm64). If macos-15 also becomes scarce, fall back to macos-latest.
+          # macos-26 (Apple Silicon) : actool de Xcode 26 plante sur macOS 15 (symboles
+          # CoreMedia manquants), il faut l'OS 26 pour compiler l'icône Liquid Glass (.icon).
           - name: macOS arm64
-            runner: macos-15
+            runner: macos-26
             target: aarch64-apple-darwin
             platform: darwin-aarch64
           - name: Windows x64
